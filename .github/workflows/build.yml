@@ -1,4 +1,6 @@
-name: FrameSync build
+
+name: FrameSync Build
+
 on:
   push:
   workflow_dispatch:
@@ -9,19 +11,41 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Find Gradle project
+        id: locate
+        run: |
+          BUILD_FILE=$(find . -name build.gradle -not -path '*/.gradle/*' -print -quit)
+
+          if [ -z "$BUILD_FILE" ]; then
+            echo "build.gradle not found!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+
       - name: Build mod
-        run: gradle --no-daemon clean build
-      - uses: actions/upload-artifact@v4
+        run: gradle -p "${{ steps.locate.outputs.project_dir }}" clean build --no-daemon
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
         with:
           name: FrameSync-1.21.11
-          path: build/libs/*.jar
+          path: ${{ steps.locate.outputs.project_dir }}/build/libs/*.jar
           if-no-files-found: error
