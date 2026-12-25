@@ -16,19 +16,32 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 21
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Find Gradle project
+      - name: Extract ZIP
+        run: |
+          ZIP_FILE=$(find . -maxdepth 3 -type f -name '*.zip' -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ZIP archive not found!"
+            exit 1
+          fi
+
+          mkdir extracted
+          unzip -o "$ZIP_FILE" -d extracted
+
+      - name: Find project
         id: locate
         run: |
-          BUILD_FILE=$(find . -name build.gradle -not -path '*/.gradle/*' -print -quit)
+          BUILD_FILE=$(find extracted -name build.gradle -print -quit)
 
           if [ -z "$BUILD_FILE" ]; then
-            echo "build.gradle not found!"
+            echo "build.gradle not found inside ZIP!"
+            find extracted -maxdepth 4 -type f
             exit 1
           fi
 
